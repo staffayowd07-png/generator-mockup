@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generator Mockup 3D (Solid Body Tanpa Tombol)</title>
+    <!-- Library html-to-image -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+        * { box-sizing: border-box; font-family: 'Inter', sans-serif; margin: 0; padding: 0; }
+
+        body { display: flex; background-color: #f0f2f5; height: 100vh; overflow: hidden; }
+
+        /* --- PANEL KIRI (EDITOR) --- */
+        .editor-panel {
+            width: 420px; background: white; padding: 20px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1); overflow-y: auto; z-index: 10;
+        }
+        .editor-panel::-webkit-scrollbar { width: 6px; }
+        .editor-panel::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .editor-panel h2 { font-size: 18px; margin-bottom: 5px; color: #333; text-align: center; }
+
+        .section-header {
+            display: flex; justify-content: space-between; align-items: center;
+            background: #f8fafc; padding: 10px; margin: 20px 0 15px 0;
+            border-left: 4px solid #3b82f6; border-radius: 0 4px 4px 0;
+        }
+        .section-header .section-title { font-size: 14px; font-weight: 700; color: #0f172a; }
+        .section-header label {
+            font-size: 12px; font-weight: 600; color: #475569; cursor: pointer;
+            display: flex; align-items: center; gap: 5px;
+        }
+        .section-header input[type="checkbox"] { cursor: pointer; width: 15px; height: 15px; }
+
+        .input-group { margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+        .input-group label { font-size: 12px; color: #475569; font-weight: 600; width: 45%; }
+        .input-group input[type="range"], .input-group select {
+            width: 55%; padding: 5px; border-radius: 5px; border: 1px solid #ccc; font-size: 12px; cursor: pointer;
+        }
+        .input-group input[type="color"] { width: 55%; height: 30px; border: none; border-radius: 4px; cursor: pointer; }
+
+        .file-upload {
+            width: 100%; padding: 10px; border: 2px dashed #cbd5e1; border-radius: 8px;
+            text-align: center; cursor: pointer; margin-bottom: 15px; font-size: 12px;
+            font-weight: bold; color: #3b82f6; background: #eff6ff; display: block;
+        }
+        .file-upload:hover { border-color: #3b82f6; background: #dbeafe; }
+
+        .btn-download {
+            width: 100%; padding: 15px; background-color: #4ade80; color: white;
+            border: none; border-radius: 8px; font-size: 15px; font-weight: bold;
+            cursor: pointer; margin-top: 20px; margin-bottom: 20px; transition: background 0.2s;
+        }
+        .btn-download:hover { background-color: #22c55e; }
+
+        /* --- PANEL KANAN (PREVIEW 3D) --- */
+        .preview-area {
+            flex: 1; display: flex; justify-content: center; align-items: center;
+            background-image: radial-gradient(circle, #cbd5e1 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        #capture-area {
+            position: relative; width: 800px; height: 800px; perspective: 1500px; 
+            display: flex; justify-content: center; align-items: center; background-color: transparent; 
+        }
+
+        /* --- DESAIN PONSEL & BODY 3D --- */
+        .phone-wrapper {
+            width: 320px; height: 680px; position: absolute; display: block;
+            transform-style: preserve-3d; opacity: var(--opacity, 1);
+            transition: opacity 0.3s;
+            --light-angle: 45deg;
+        }
+
+        .casing-layer {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            border-radius: 45px; background-color: var(--casing-color, #e5e5ea); 
+            background-image: linear-gradient(
+                var(--light-angle),
+                rgba(255, 255, 255, 0.8) 0%,     
+                rgba(255, 255, 255, 0) 30%,      
+                rgba(0, 0, 0, 0) 65%,            
+                rgba(0, 0, 0, 0.6) 100%          
+            );
+            transform-style: preserve-3d;
+        }
+
+        .screen-face {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            border-radius: 45px; background-color: #000;
+            border: 6px solid var(--casing-color, #e5e5ea);
+            transform: translateZ(0px); overflow: hidden;
+            display: flex; justify-content: center; z-index: 100;
+        }
+
+        .screen-face::after {
+            content: ''; position: absolute;
+            top: -50%; left: -50%; right: -50%; bottom: -50%;
+            background: linear-gradient(
+                calc(var(--light-angle) * -1), 
+                rgba(255,255,255,0) 40%, 
+                rgba(255,255,255,0.15) 50%, 
+                rgba(255,255,255,0) 60%
+            );
+            pointer-events: none; z-index: 50;
+        }
+
+        .screen-img {
+            width: 96%; height: 98%; margin-top: 2%; object-fit: cover;
+            border-radius: 35px; background-color: #f0f0f0;
+        }
+
+        .camera-hole {
+            position: absolute; background-color: black; z-index: 100;
+            transition: all 0.3s ease; box-shadow: inset 0 -2px 5px rgba(255,255,255,0.1); 
+        }
+        .style-dynamic-island { top: 15px; width: 100px; height: 30px; border-radius: 20px; }
+        .style-notch { top: 0; width: 150px; height: 30px; border-radius: 0 0 20px 20px; }
+        .style-punch-hole { top: 15px; width: 25px; height: 25px; border-radius: 50%; }
+        .style-none { display: none; }
+
+        .phone-back {
+            --tx: -200px; --ty: -80px; --tz: -100px; --rx: 18deg; --ry: 30deg; --rz: -12deg;
+            --scale: 0.75; --casing-color: #334155; --opacity: 1;
+            transform: translate3d(var(--tx), var(--ty), var(--tz)) 
+                       rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(var(--rz)) scale(var(--scale));
+            z-index: 1;
+        }
+        
+        .phone-middle {
+            --tx: -50px; --ty: -20px; --tz: -25px; --rx: 14deg; --ry: 25deg; --rz: -8deg;
+            --scale: 0.85; --casing-color: #94a3b8; --opacity: 1;
+            transform: translate3d(var(--tx), var(--ty), var(--tz)) 
+                       rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(var(--rz)) scale(var(--scale));
+            z-index: 2;
+        }
+
+        .phone-front {
+            --tx: 110px; --ty: 40px; --tz: 50px; --rx: 10deg; --ry: 20deg; --rz: -5deg;
+            --scale: 0.95; --casing-color: #5ba4e5; --opacity: 1;
+            transform: translate3d(var(--tx), var(--ty), var(--tz)) 
+                       rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(var(--rz)) scale(var(--scale));
+            z-index: 3;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- PANEL KIRI: FORM EDITOR -->
+    <div class="editor-panel">
+        <h2>Mockup 3D Realistic Pro</h2>
+
+        <!-- KONTROL PONSEL DEPAN -->
+        <div class="section-header">
+            <div class="section-title">📱 Ponsel Depan (Utama)</div>
+            <label><input type="checkbox" checked onchange="togglePhone('.phone-front', this.checked)"> Aktif</label>
+        </div>
+        <input type="file" id="uploadFront" accept="image/*" style="display: none;" onchange="handleImageUpload(event, 'front')">
+        <label for="uploadFront" class="file-upload">🖼️ Upload Layar HP Depan</label>
+
+        <div class="input-group">
+            <label>Model Poni Layar</label>
+            <select onchange="changePhoneModel('front', this.value)">
+                <option value="style-dynamic-island">iPhone (Dynamic Island)</option>
+                <option value="style-notch">iPhone X/11/12 (Poni)</option>
+                <option value="style-punch-hole">Android (Kamera Titik)</option>
+                <option value="style-none">Full Screen</option>
+            </select>
+        </div>
+        <div class="input-group">
+            <label>Warna Casing</label>
+            <input type="color" value="#5ba4e5" oninput="updateStyle('.phone-front', '--casing-color', this.value, '')">
+        </div>
+        <div class="input-group">
+            <label>Ketebalan Body</label>
+            <input type="range" min="0" max="40" step="1" value="15" oninput="buildThickness('.phone-front', this.value)">
+        </div>
+        <div class="input-group">
+            <label>Posisi (X / Y)</label>
+            <div style="display:flex; width:55%; gap:5px;">
+                <input type="range" min="-300" max="300" value="110" oninput="updateStyle('.phone-front', '--tx', this.value, 'px')">
+                <input type="range" min="-300" max="300" value="40" oninput="updateStyle('.phone-front', '--ty', this.value, 'px')">
+            </div>
+        </div>
+        <div class="input-group">
+            <label>Ukuran (Scale)</label>
+            <input type="range" min="0.5" max="1.5" step="0.05" value="0.95" oninput="updateStyle('.phone-front', '--scale', this.value, '')">
+        </div>
+        <div class="input-group">
+            <label>Rotasi (X/Y/Z)</label>
+            <div style="display:flex; width:55%; gap:5px;">
+                <input id="fr-x" type="range" min="-80" max="80" value="10" oninput="updateStyle('.phone-front', '--rx', this.value, 'deg')">
+                <input id="fr-y" type="range" min="-80" max="80" value="20" oninput="updateStyle('.phone-front', '--ry', this.value, 'deg')">
+                <input type="range" min="-80" max="80" value="-5" oninput="updateStyle('.phone-front', '--rz', this.value, 'deg')">
+            </div>
+        </div>
+
+        <!-- KONTROL PONSEL TENGAH -->
+        <div class="section-header">
+            <div class="section-title">📱 Ponsel Tengah (Ekstra)</div>
+            <label><input type="checkbox" checked onchange="togglePhone('.phone-middle', this.checked)"> Aktif</label>
+        </div>
+        <input type="file" id="uploadMiddle" accept="image/*" style="display: none;" onchange="handleImageUpload(event, 'middle')">
+        <label for="uploadMiddle" class="file-upload">🖼️ Upload Layar HP Tengah</label>
+
+        <div class="input-group">
+            <label>Model Poni Layar</label>
+            <select onchange="changePhoneModel('middle', this.value)">
+                <option value="style-dynamic-island">iPhone (Dynamic Island)</option>
+                <option value="style-notch">iPhone X/11/12 (Poni)</option>
+                <option value="style-punch-hole">Android (Kamera Titik)</option>
+                <option value="style-none">Full Screen</option>
+            </select>
+        </div>
+        <div class="input-group">
+            <label>Warna Casing</label>
+            <input type="color" value="#94a3b8" oninput="updateStyle('.phone-middle', '--casing-color', this.value, '')">
+        </div>
+        <div class="input-group">
+            <label>Ketebalan Body</label>
+            <input type="range" min="0" max="40" step="1" value="15" oninput="buildThickness('.phone-middle', this.value)">
+        </div>
+        <div class="input-group">
+            <label>Posisi (X / Y)</label>
+            <div style="display:flex; width:55%; gap:5px;">
+                <input type="range" min="-300" max="300" value="-50" oninput="updateStyle('.phone-middle', '--tx', this.value, 'px')">
+                <input type="range" min="-300" max="300" value="-20" oninput="updateStyle('.phone-middle', '--ty', this.value, 'px')">
+            </div>
+        </div>
+        <div class="input-group">
+            <label>Ukuran (Scale)</label>
+            <input type="range" min="0.5" max="1.5" step="0.05" value="0.85" oninput="updateStyle('.phone-middle', '--scale', this.value, '')">
+        </div>
+        <div class="input-group">
+            <label>Rotasi (X/Y/Z)</label>
+            <div style="display:flex; width:55%; gap:5px;">
+                <input id="md-x" type="range" min="-80" max="80" value="14" oninput="updateStyle('.phone-middle', '--rx', this.value, 'deg')">
+                <input id="md-y" type="range" min="-80" max="80" value="25" oninput="updateStyle('.phone-middle', '--ry', this.value, 'deg')">
+                <input type="range" min="-80" max="80" value="-8" oninput="updateStyle('.phone-middle', '--rz', this.value, 'deg')">
+            </div>
+        </div>
+
+        <!-- KONTROL PONSEL BELAKANG -->
+        <div class="section-header">
+            <div class="section-title">📱 Ponsel Belakang (Bayangan)</div>
+            <label><input type="checkbox" checked onchange="togglePhone('.phone-back', this.checked)"> Aktif</label>
+        </div>
+        <input type="file" id="uploadBack" accept="image/*" style="display: none;" onchange="handleImageUpload(event, 'back')">
+        <label for="uploadBack" class="file-upload">🖼️ Upload Layar HP Belakang</label>
+
+        <div class="input-group">
+            <label>Model Poni Layar</label>
+            <select onchange="changePhoneModel('back', this.value)">
+                <option value="style-dynamic-island">iPhone (Dynamic Island)</option>
+                <option value="style-notch">iPhone X/11/12 (Poni)</option>
+                <option value="style-punch-hole">Android (Kamera Titik)</option>
+                <option value="style-none">Full Screen</option>
+            </select>
+        </div>
+        <div class="input-group">
+            <label>Warna Casing</label>
+            <input type="color" value="#334155" oninput="updateStyle('.phone-back', '--casing-color', this.value, '')">
+        </div>
+        <div class="input-group">
+            <label>Ketebalan Body</label>
+            <input type="range" min="0" max="40" step="1" value="15" oninput="buildThickness('.phone-back', this.value)">
+        </div>
+        <div class="input-group">
+            <label>Posisi (X / Y)</label>
+            <div style="display:flex; width:55%; gap:5px;">
+                <input type="range" min="-300" max="300" value="-200" oninput="updateStyle('.phone-back', '--tx', this.value, 'px')">
+                <input type="range" min="-300" max="300" value="-80" oninput="updateStyle('.phone-back', '--ty', this.value, 'px')">
+            </div>
+        </div>
+        <div class="input-group">
+            <label>Ukuran (Scale)</label>
+            <input type="range" min="0.5" max="1.5" step="0.05" value="0.75" oninput="updateStyle('.phone-back', '--scale', this.value, '')">
+        </div>
+        <div class="input-group">
+            <label>Rotasi (X/Y/Z)</label>
+            <div style="display:flex; width:55%; gap:5px;">
+                <input id="bk-x" type="range" min="-80" max="80" value="18" oninput="updateStyle('.phone-back', '--rx', this.value, 'deg')">
+                <input id="bk-y" type="range" min="-80" max="80" value="30" oninput="updateStyle('.phone-back', '--ry', this.value, 'deg')">
+                <input type="range" min="-80" max="80" value="-12" oninput="updateStyle('.phone-back', '--rz', this.value, 'deg')">
+            </div>
+        </div>
+
+        <button class="btn-download" onclick="downloadImage()">⬇️ Download PNG Transparan</button>
+    </div>
+
+    <!-- PANEL KANAN: PREVIEW 3D -->
+    <div class="preview-area">
+        <div id="capture-area">
+            
+            <!-- PONSEL BELAKANG -->
+            <div class="phone-wrapper phone-back">
+                <div class="screen-face">
+                    <div id="cam-back" class="camera-hole style-dynamic-island"></div>
+                    <!-- Menggunakan Data URI SVG untuk menghindari error CORS saat download -->
+                    <img id="img-back" src="data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='680' viewBox='0 0 320 680'%3E%3Crect width='320' height='680' fill='%2364748b'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='20' fill='%23ffffff'%3ELayar Belakang%3C/text%3E%3C/svg%3E" class="screen-img">
+                </div>
+            </div>
+
+            <!-- PONSEL TENGAH -->
+            <div class="phone-wrapper phone-middle">
+                <div class="screen-face">
+                    <div id="cam-middle" class="camera-hole style-dynamic-island"></div>
+                    <img id="img-middle" src="data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='680' viewBox='0 0 320 680'%3E%3Crect width='320' height='680' fill='%2394a3b8'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='20' fill='%23ffffff'%3ELayar Tengah%3C/text%3E%3C/svg%3E" class="screen-img">
+                </div>
+            </div>
+
+            <!-- PONSEL DEPAN -->
+            <div class="phone-wrapper phone-front">
+                <div class="screen-face">
+                    <div id="cam-front" class="camera-hole style-dynamic-island"></div>
+                    <img id="img-front" src="data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='680' viewBox='0 0 320 680'%3E%3Crect width='320' height='680' fill='%233b82f6'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='20' fill='%23ffffff'%3ELayar Depan%3C/text%3E%3C/svg%3E" class="screen-img">
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- SCRIPT LOGIKA -->
+    <script>
+        function togglePhone(selector, isVisible) {
+            const phone = document.querySelector(selector);
+            if (isVisible) {
+                phone.style.display = 'block';
+            } else {
+                phone.style.display = 'none';
+            }
+        }
+
+        function buildThickness(selector, val) {
+            const phone = document.querySelector(selector);
+            const existingLayers = phone.querySelectorAll('.casing-layer');
+            existingLayers.forEach(layer => layer.remove());
+
+            let numLayers = parseInt(val);
+            let htmlToInject = '';
+
+            for(let i = 1; i <= numLayers; i++) {
+                let extraStyle = '';
+                if(i === numLayers) {
+                    extraStyle = 'box-shadow: 0 20px 50px rgba(0,0,0,0.5); filter: brightness(0.85);';
+                }
+                htmlToInject += `<div class="casing-layer" style="transform: translateZ(-${i}px); ${extraStyle}"></div>`;
+            }
+            
+            phone.insertAdjacentHTML('afterbegin', htmlToInject);
+        }
+
+        window.onload = () => {
+            buildThickness('.phone-front', 15);
+            buildThickness('.phone-middle', 15);
+            buildThickness('.phone-back', 15);
+
+            updateStyle('.phone-front', '--rx', document.getElementById('fr-x').value, 'deg');
+            updateStyle('.phone-middle', '--rx', document.getElementById('md-x').value, 'deg');
+            updateStyle('.phone-back', '--rx', document.getElementById('bk-x').value, 'deg');
+        }
+
+        function handleImageUpload(event, phoneType) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                // FileReader menghasilkan format Data URL (base64) yang 100% aman dari masalah CORS
+                reader.onload = function(e) { document.getElementById('img-' + phoneType).src = e.target.result; }
+                reader.readAsDataURL(file); 
+            }
+        }
+
+        function changePhoneModel(phoneType, styleClass) {
+            document.getElementById('cam-' + phoneType).className = 'camera-hole ' + styleClass;
+        }
+
+        function updateStyle(selector, cssVariable, value, unit) {
+            const element = document.querySelector(selector);
+            element.style.setProperty(cssVariable, value + unit);
+
+            if(cssVariable === '--rx' || cssVariable === '--ry') {
+                const style = getComputedStyle(element);
+                const rx = parseFloat(style.getPropertyValue('--rx')) || 0;
+                const ry = parseFloat(style.getPropertyValue('--ry')) || 0;
+                let lightAngle = (ry * -1) + (rx * 1) + 45; 
+                element.style.setProperty('--light-angle', lightAngle + 'deg');
+            }
+        }
+
+        function downloadImage() {
+            const captureArea = document.getElementById('capture-area');
+            const btn = document.querySelector('.btn-download');
+            
+            btn.innerText = "⏳ Memproses (Kualitas Tinggi)...";
+            btn.style.backgroundColor = "#9ca3af";
+
+            // Konfigurasi htmlToImage yang sudah diperbaiki
+            window.htmlToImage.toPng(captureArea, {
+                pixelRatio: 2, 
+                useCORS: true, // WAJIB untuk mendownload gambar dari source yang berbeda
+                allowTaint: false,
+                // Dihapus: style: { transform: 'none' } (Karena merusak efek perspektif 3D saat didownload)
+            })
+            .then(function (dataUrl) {
+                const link = document.createElement('a');
+                link.download = 'mockup-transfer-hd.png';
+                link.href = dataUrl;
+                link.click();
+                
+                // Kembalikan tombol ke semula
+                btn.innerText = "⬇️ Download PNG Transparan";
+                btn.style.backgroundColor = "#4ade80";
+            })
+            .catch(function (error) {
+                alert("Terjadi kesalahan saat memproses gambar! Pastikan gambar yang diupload valid.");
+                console.error("Error Detail:", error);
+                
+                // Kembalikan tombol ke semula
+                btn.innerText = "⬇️ Download PNG Transparan";
+                btn.style.backgroundColor = "#4ade80";
+            });
+        }
+    </script>
+</body>
+</html>
